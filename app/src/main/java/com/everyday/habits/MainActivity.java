@@ -102,7 +102,6 @@ public class MainActivity extends Activity {
         /** Asks the launcher to add the widget. False if it can't, so the page can explain how instead. */
         @JavascriptInterface
         public boolean addWidget() {
-            AppIcon.holdWhileAddingWidget();
             AppWidgetManager widgets = getSystemService(AppWidgetManager.class);
             return widgets != null && widgets.isRequestPinAppWidgetSupported() && widgets.requestPinAppWidget(
                     new ComponentName(MainActivity.this, StreakWidget.class), null, null);
