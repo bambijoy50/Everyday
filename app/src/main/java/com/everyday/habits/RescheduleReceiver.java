@@ -9,5 +9,6 @@ public class RescheduleReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
         Reminders.scheduleAll(c);
+        AppIcon.update(c);
     }
 }

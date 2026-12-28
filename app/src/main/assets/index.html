@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Everyday habit tracker</title>
-<meta name="claude:search" content="A phone-style habit tracker. Add yes or no habits, tap a row to mark it done and watch it fill with colour, then see streaks, a month calendar, completion statistics and badges. Clean white or black screen with bold flat colour rows. Also known as a streak app, daily checklist or routine tracker.">
+<meta name="claude:search" content="A phone-style habit tracker. Add yes or no habits, tap a row to mark it done and watch it fill with colour, then see a daily streak with earned streak freezes, habit streaks, a month calendar, completion statistics and badges. Clean white or black screen with bold flat colour rows. Also known as a streak app, daily checklist or routine tracker.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light;--bg:#fff;--ink:#121212;--soft:#626262;--line:#e4e4e4;--field:#f3f3f3}
@@ -25,6 +25,11 @@ button{cursor:pointer;border:0;background:none;min-height:44px}
 </style></head><body>
 <main id="main">
 <style>
+#streak{background:var(--c);color:#121212;border-radius:20px;margin-top:20px;padding:14px 18px 14px 100px;position:relative;min-height:118px;transition:background .3s}
+#sFace{position:absolute;left:18px;top:14px;width:66px;height:30px}#sNum{position:absolute;left:8px;width:86px;top:42px;text-align:center;font-size:50px;line-height:1;letter-spacing:-.04em}
+#streak strong{font-size:20px;line-height:1.2}#sMsg{font-size:15px;line-height:1.35;margin-top:2px}
+#sIce{display:flex;align-items:center;font-size:14px;margin-top:10px}#sIce i{width:24px;height:24px;border-radius:8px;background:#0000001a;display:grid;place-items:center;margin-right:5px;flex:none}#sIce i svg{width:15px;opacity:.25}#sIce .has{background:#fff}#sIce .has svg{opacity:1}#sIce span{margin-left:4px}
+.week .ice i{background:#a9d8ff;display:grid;place-items:center}.week .ice svg{width:20px}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:24px 0}
 .week button{display:grid;gap:6px;justify-items:center;padding:0;font-size:13px;color:var(--soft)}
 .week i{display:block;width:100%;height:64px;border-radius:10px;background:var(--field);position:relative;overflow:hidden}
@@ -46,6 +51,7 @@ button{cursor:pointer;border:0;background:none;min-height:44px}
 </style>
 <section id="today">
  <div class="top"><div><h1 id="dayName"></h1><p class="soft" id="daySub"></p></div><button class="solid" id="add">Add habit</button></div>
+ <div id="streak" hidden><svg viewBox="34 29 40 18" fill="none" stroke="#121212" stroke-width="4" stroke-linecap="round" id="sFace" aria-hidden="true"></svg><b id="sNum"></b><div><strong id="sTitle"></strong><p id="sMsg"></p></div><p id="sIce"></p></div>
  <div class="week" id="week"></div>
  <div id="list"></div>
  <p class="soft" id="status" role="status"></p>
@@ -59,6 +65,7 @@ button{cursor:pointer;border:0;background:none;min-height:44px}
 .cal button{padding:0;border-radius:10px;height:46px;font-size:15px;display:grid;place-content:center;gap:3px}
 .cal button:disabled{color:var(--soft);cursor:default;opacity:.55}.cal .now{font-weight:700;box-shadow:inset 0 0 0 2px var(--ink)}
 .cal .full{background:var(--c);color:#121212;font-weight:600}
+.cal .iced{background:#a9d8ff;color:#121212}
 .cal i{display:block;width:26px;height:5px;border-radius:3px;background:linear-gradient(to right,var(--ink) var(--h),var(--line) 0)}
 .bar{display:grid;grid-template-columns:44px 1fr 44px;gap:10px;align-items:center;margin:8px 0;font-size:15px}
 .bar i{height:18px;border-radius:6px;background:var(--field);overflow:hidden}.bar i::before{content:"";display:block;height:100%;width:var(--h);background:var(--c)}
@@ -128,20 +135,28 @@ const parse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d,12
 const shift=(k,n)=>{const d=parse(k);d.setDate(d.getDate()+n);return key(d)};
 const dow=k=>parse(k).getDay();
 const start=h=>Object.keys(h.done).reduce((a,b)=>b<a?b:a,h.created);
-const planned=(h,k)=>k>=start(h)&&h.days.includes(dow(k));
+const planned=(h,k)=>k>=start(h)&&!(h.gone&&k>=h.gone)&&h.days.includes(dow(k));
 /* A run counts done days. Unplanned days don't break it, and nor does today until it is over. */
 function runs(from,today,done,plan){let cur=0,best=0;for(let k=from;k<=today;k=shift(k,1)){if(done(k)){cur++;best=Math.max(best,cur)}else if(plan(k)&&k!==today)cur=0}return{cur,best}}
-const streak=(h,t)=>runs(start(h),t,k=>!!h.done[k],k=>planned(h,k));
+const streak=(h,t,fz={})=>runs(start(h),t,k=>!!h.done[k],k=>planned(h,k)&&!fz[k]);
+/* The daily streak: days with at least one check-in. Every 7th day earns a freeze (2 at most), and a missed day uses one up.
+   It is worked out from the check-ins alone. DailyStreak.java does the same sum for the app icon, so change both together. */
+const MAXF=2;
+function daily(hs,t,hour=12){const from=hs.flatMap(h=>Object.keys(h.done)).sort()[0],frozen={};let cur=0,best=0,left=0,iced=false;
+ if(from)for(let k=from;k<=t;k=shift(k,1)){if(hs.some(h=>h.done[k])){cur++;best=Math.max(best,cur);iced=false;if(cur%7===0)left=Math.min(MAXF,left+1)}
+  else if(k!==t&&hs.some(h=>planned(h,k))){if(left){left--;frozen[k]=1;iced=true}else{cur=0;iced=false}}}
+ const state=hs.some(h=>h.done[t])?'done':!cur?'zero':hour>=18&&hs.some(h=>planned(h,t))?'late':iced?'frozen':'wait';
+ return{cur,best,left,frozen,state}}
 const ratio=(hs,k)=>{const p=hs.filter(h=>planned(h,k)||h.done[k]);return p.length?p.filter(h=>h.done[k]).length/p.length:null};
-const perfect=(hs,t)=>hs.length?runs(hs.map(start).sort()[0],t,k=>ratio(hs,k)===1,k=>ratio(hs,k)!==null):{cur:0,best:0};
+const perfect=(hs,t,fz={})=>hs.length?runs(hs.map(start).sort()[0],t,k=>ratio(hs,k)===1,k=>ratio(hs,k)!==null&&!fz[k]):{cur:0,best:0};
 /* Today's unfinished habits are left out so a rate doesn't sag every morning. */
 function rate(hs,t,n,wd){let p=0,d=0;for(let i=0;i<n;i++){const k=shift(t,-i);if(wd!=null&&dow(k)!==wd)continue;for(const h of hs){if(h.done[k]){p++;d++}else if(planned(h,k)&&k!==t)p++}}return p?Math.round(d/p*100):null}
 const total=hs=>hs.reduce((s,h)=>s+Object.keys(h.done).length,0);
-function badges(hs,t){const b=Math.max(0,...hs.map(h=>streak(h,t).best)),n=total(hs),p=perfect(hs,t).best;
+function badges(hs,t){const D=daily(hs,t),b=Math.max(D.best,...hs.map(h=>streak(h,t,D.frozen).best)),n=total(hs),p=perfect(hs,t,D.frozen).best;
  return[...[3,7,14,30,60,100,200,365].map(x=>({g:1,n:x,v:b,t:x+'-day streak'})),...[1,50,100,500,1000].map(x=>({g:2,n:x,v:n,t:x===1?'First check-in':x+' check-ins'})),...[7,30].map(x=>({g:2,n:x,v:p,t:x+' perfect days in a row'}))].map(x=>({...x,got:x.v>=x.n}))}
 function clean(o){if(!o||typeof o!=='object')return null;const D=/^\d{4}-\d\d-\d\d$/,id=String(o.id||''),name=String(o.name||'').trim().slice(0,60);if(!/^[a-z0-9]{4,40}$/i.test(id)||!name)return null;
  const days=[...new Set(Array.isArray(o.days)?o.days:[])].filter(x=>Number.isInteger(x)&&x>=0&&x<7),done={};for(const k in o.done||{})if(D.test(k)&&key(parse(k))===k&&o.done[k])done[k]=1;
- return{id,name,color:COL[o.color]?+o.color:0,days:days.length?days:[...DO],time:/^([01]\d|2[0-3]):[0-5]\d$/.test(o.time)?o.time:'',created:D.test(o.created)?o.created:key(new Date()),at:+o.at||0,done}}
+ return{id,name,color:COL[o.color]?+o.color:0,days:days.length?days:[...DO],time:/^([01]\d|2[0-3]):[0-5]\d$/.test(o.time)?o.time:'',created:D.test(o.created)?o.created:key(new Date()),at:+o.at||0,done,gone:D.test(o.gone)?o.gone:''}}
 
 /* ---- App ---- */
 {
@@ -149,55 +164,66 @@ const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#
 const native=window.Android||null;
 let habits=[],ready=false,today=key(new Date()),day=today,tab='today',pick='all',mon=today.slice(0,7),draft=null,undo=null,tid,armed=false;
 let store={put(){},del(){}};
+const live=()=>habits.filter(h=>!h.gone);
 const pct=v=>v==null?'–':v+'%',plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const fmt=(k,o)=>parse(k).toLocaleDateString(undefined,o),clock=t=>{const[h,m]=t.split(':');return new Date(2020,0,1,h,m).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})};
 const tickSvg='<svg viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8.5l3.7 3.7 7.3-8"/></svg>';
 
+const flake='<svg viewBox="0 0 24 24" fill="none" stroke="#121212" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 3.5l3 3 3-3M9 20.5l3-3 3 3"/></svg>';
+const FACE={done:['#ffbf1f','<path d="M39 43q5-7 10 0M59 43q5-7 10 0"/>'],wait:['#dedede','<path d="M44 40v1M64 40v1" stroke-width="7"/>'],late:['#ff6f52','<path d="M44 42v0M64 42v0" stroke-width="7"/><path d="M39 36l9-4M69 36l-9-4"/>'],frozen:['#a9d8ff','<path d="M39 41h10M59 41h10"/>'],zero:['#dedede','<path d="M39 39q5 6 10 0M59 39q5 6 10 0"/>']};
+function rStreak(D){const e=$('streak'),n=7-D.cur%7,days=x=>plural(x,'day');e.hidden=!ready||!live().length;if(e.hidden)return;
+ e.style.setProperty('--c',FACE[D.state][0]);$('sNum').textContent=D.cur;$('sFace').innerHTML=FACE[D.state][1];
+ $('sTitle').textContent=plural(D.cur,'day').replace(/^\d+ /,'')+' in a row';
+ $('sMsg').textContent={done:'Done for today.',wait:'Tick one habit today to reach '+(D.cur+1)+'.',late:'Tick one habit before midnight'+(D.left?', or a freeze gets used.':' to keep it.'),frozen:'A freeze saved your streak. Tick one habit to carry on.',zero:'Tick one habit to start a streak.'}[D.state];
+ $('sIce').innerHTML=Array.from({length:MAXF},(_,i)=>`<i class="${i<D.left?'has':''}">${flake}</i>`).join('')+`<span>${D.left>=MAXF?'2 streak freezes ready':D.left?'1 ready, next in '+days(n):'Next freeze in '+days(n)}</span>`}
 function render(){const f=document.activeElement?.id;
  for(const t of['today','progress','badges']){$(t).hidden=t!==tab;t===tab?$('t-'+t).setAttribute('aria-current','page'):$('t-'+t).removeAttribute('aria-current')}
  ({today:rToday,progress:rProgress,badges:rBadges})[tab]();
  if(f&&document.activeElement?.id!==f)$(f)?.focus({preventScroll:true})}
 function rToday(){
- const due=habits.filter(h=>h.days.includes(dow(day))||h.done[day]),n=due.filter(h=>h.done[day]).length;
+ const D=daily(habits,today,new Date().getHours());rStreak(D);
+ const due=live().filter(h=>h.days.includes(dow(day))||h.done[day]),n=due.filter(h=>h.done[day]).length;
  $('dayName').textContent=day===today?'Today':day===shift(today,-1)?'Yesterday':fmt(day,{weekday:'long'});
  $('daySub').textContent=fmt(day,{weekday:'short',day:'numeric',month:'long'})+(due.length?`, ${n} of ${due.length} done`:'');
- $('week').innerHTML=[6,5,4,3,2,1,0].map(i=>{const k=shift(today,-i),r=Math.round((ratio(habits,k)||0)*100);return`<button id="w${i}" data-day="${k}" aria-pressed="${k===day}" aria-label="${esc(fmt(k,{weekday:'long',day:'numeric',month:'long'}))}, ${r}% done"><i style="--h:${r}%"></i>${esc(fmt(k,{weekday:'short'}))}</button>`}).join('');
+ $('week').innerHTML=[6,5,4,3,2,1,0].map(i=>{const k=shift(today,-i),r=Math.round((ratio(habits,k)||0)*100),z=D.frozen[k];return`<button id="w${i}" class="${z?'ice':''}" data-day="${k}" aria-pressed="${k===day}" aria-label="${esc(fmt(k,{weekday:'long',day:'numeric',month:'long'}))}, ${z?'streak freeze used':r+'% done'}"><i style="--h:${r}%">${z?flake:''}</i>${esc(fmt(k,{weekday:'short'}))}</button>`}).join('');
  $('add').hidden=!ready;
  if(!ready){$('list').innerHTML='';return}
- if(!habits.length){$('list').innerHTML='<div class="empty"><h2 style="margin-top:8px">Start with one habit</h2><p class="soft">Pick one of these or add your own. You can change it later.</p><div class="ideas">'+['Drink water','Read','Walk outside','Stretch','Meditate','Sleep by 11'].map((t,i)=>`<button data-idea="${i}" style="--c:${COL[i]}">${t}</button>`).join('')+'</div></div>';return}
+ if(!live().length){delete $('list').dataset.ids;$('list').innerHTML='<div class="empty"><h2 style="margin-top:8px">Start with one habit</h2><p class="soft">Pick one of these or add your own. You can change it later.</p><div class="ideas">'+['Drink water','Read','Walk outside','Stretch','Meditate','Sleep by 11'].map((t,i)=>`<button data-idea="${i}" style="--c:${COL[i]}">${t}</button>`).join('')+'</div></div>';return}
  const want=due.map(h=>h.id).join(),L=$('list');
  if(L.dataset.ids!==want||!L.querySelector('.habit')){L.dataset.ids=want;L.innerHTML=due.map(h=>`<div class="habit" id="h-${h.id}"><button class="tick" id="k-${h.id}" data-tick="${h.id}"><span class="box">${tickSvg}</span><span><b></b><small></small></span></button><button class="edit" id="e-${h.id}" data-edit="${h.id}">Edit</button></div>`).join('')||'<p class="soft">Nothing planned for this day.</p>'}
- for(const h of due){const e=$('h-'+h.id),s=streak(h,today).cur;e.style.setProperty('--c',COL[h.color]);e.classList.toggle('on',!!h.done[day]);
+ for(const h of due){const e=$('h-'+h.id),s=streak(h,today,D.frozen).cur;e.style.setProperty('--c',COL[h.color]);e.classList.toggle('on',!!h.done[day]);
   $('k-'+h.id).setAttribute('aria-pressed',!!h.done[day]);$('e-'+h.id).setAttribute('aria-label','Edit '+h.name);
   e.querySelector('b').textContent=h.name;e.querySelector('small').textContent=(s?s+'-day streak':'No streak yet')+(h.time?', reminder '+clock(h.time):'')}
 }
 function rProgress(){
- if(pick!=='all'&&!habits.some(h=>h.id===pick))pick='all';
- $('pick').innerHTML='<option value="all">All habits</option>'+habits.map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('');$('pick').value=pick;
- const all=pick==='all',hs=all?habits:habits.filter(h=>h.id===pick),s=all?perfect(hs,today):streak(hs[0],today),c=all?'var(--ink)':COL[hs[0].color];
+ const fz=daily(habits,today).frozen;
+ if(pick!=='all'&&!live().some(h=>h.id===pick))pick='all';
+ $('pick').innerHTML='<option value="all">All habits</option>'+live().map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('');$('pick').value=pick;
+ const all=pick==='all',hs=all?habits:habits.filter(h=>h.id===pick),s=all?perfect(hs,today,fz):streak(hs[0],today,fz),c=all?'var(--ink)':COL[hs[0].color];
  $('nums').innerHTML=[[s.cur,all?'perfect days in a row':'day streak now'],[s.best,all?'best perfect run':'best streak'],[pct(rate(hs,today,30)),'done, last 30 days'],[total(hs),'check-ins in total']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
  const first=mon+'-01',lead=(dow(first)+6)%7,d=parse(first),len=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
  $('month').textContent=fmt(first,{month:'long',year:'numeric'});$('next').disabled=mon>=today.slice(0,7);$('next').style.opacity=$('next').disabled?.35:1;
- $('calHint').textContent=all?'The bar under each date shows how much you finished. Tap a date to see your check-ins.':'Tap a past date to correct it.';
- $('cal').innerHTML=DO.map(i=>`<span>${DN[i]}</span>`).join('')+'<b></b>'.repeat(lead)+Array.from({length:len},(_,i)=>{const k=mon+'-'+String(i+1).padStart(2,'0'),r=ratio(hs,k),on=!all&&hs[0].done[k];return`<button id="c${i}" data-cal="${k}" style="--c:${c};--h:${Math.round((r||0)*100)}%" class="${on?'full ':''}${k===today?'now':''}" ${k>today?'disabled':''} aria-label="${esc(fmt(k,{day:'numeric',month:'long'}))}, ${r==null?'nothing planned':Math.round(r*100)+'% done'}">${i+1}${all&&r!=null&&k<=today?'<i></i>':''}</button>`}).join('');
+ $('calHint').textContent=(all?'The bar under each date shows how much you finished. Tap a date to see your check-ins.':'Tap a past date to correct it.')+(Object.keys(fz).some(k=>k.startsWith(mon))?' Blue dates used a streak freeze.':'');
+ $('cal').innerHTML=DO.map(i=>`<span>${DN[i]}</span>`).join('')+'<b></b>'.repeat(lead)+Array.from({length:len},(_,i)=>{const k=mon+'-'+String(i+1).padStart(2,'0'),r=ratio(hs,k),on=!all&&hs[0].done[k];return`<button id="c${i}" data-cal="${k}" style="--c:${c};--h:${Math.round((r||0)*100)}%" class="${on?'full ':fz[k]&&r!=null?'iced ':''}${k===today?'now':''}" ${k>today?'disabled':''} aria-label="${esc(fmt(k,{day:'numeric',month:'long'}))}, ${r==null?'nothing planned':Math.round(r*100)+'% done'}${fz[k]?', streak freeze used':''}">${i+1}${all&&r!=null&&k<=today?'<i></i>':''}</button>`}).join('');
  $('bars').innerHTML=DO.map(i=>{const v=rate(hs,today,84,i);return`<div class="bar"><span>${DN[i]}</span><i style="--h:${v||0}%;--c:${c}"></i><span>${pct(v)}</span></div>`}).join('')}
 function rBadges(){const b=badges(habits,today),g=b.filter(x=>x.got).length;$('bSum').textContent=g?`${g} of ${b.length} earned`:'Your first check-in earns the first one.';
  for(const n of[1,2])$('b'+n).innerHTML=b.filter(x=>x.g===n).map((x,i)=>`<div class="badge${x.got?' got':''}" style="--c:${COL[(i+(n-1)*2)%6]}"><b>${x.n}</b><span>${x.t}</span><small>${x.got?'Earned':`${x.v} of ${x.n} so far`}</small></div>`).join('')}
 
 function toast(m,u){undo=u||null;$('tMsg').textContent=m;$('tBtn').hidden=!u;$('toast').hidden=false;clearTimeout(tid);tid=setTimeout(()=>$('toast').hidden=true,u?7000:3500)}
 function change(h){const i=habits.findIndex(x=>x.id===h.id);i<0?habits.push(h):habits[i]=h;store.put(h);render()}
-function toggle(id,k){const h=habits.find(x=>x.id===id);if(!h||k>today)return;const was=new Set(badges(habits,today).filter(b=>b.got).map(b=>b.t)),done={...h.done};
+function toggle(id,k){const h=habits.find(x=>x.id===id);if(!h||k>today)return;const f0=daily(habits,today).left,was=new Set(badges(habits,today).filter(b=>b.got).map(b=>b.t)),done={...h.done};
  done[k]?delete done[k]:done[k]=1;change({...h,done});
- const b=badges(habits,today).filter(b=>b.got&&!was.has(b.t)).pop();if(b)toast('Badge earned: '+b.t)}
-function open(h,name){draft=h?{...h,days:[...h.days]}:{id:'',name:name||'',color:habits.length%6,days:[...DO],time:''};armed=false;show()}
+ const b=badges(habits,today).filter(b=>b.got&&!was.has(b.t)).pop();const f=daily(habits,today).left>f0;if(b||f)toast((b?'Badge earned: '+b.t:'')+(b&&f?'. ':'')+(f?'You earned a streak freeze':''))}
+function open(h,name){draft=h?{...h,days:[...h.days]}:{id:'',name:name||'',color:live().length%6,days:[...DO],time:''};armed=false;show()}
 function show(){rForm();$('name').value=draft.name;$('time').value=draft.time;$('err').hidden=true;if(!$('dlg').open)$('dlg').showModal();if(!draft.id&&!draft.name)$('name').focus()}
-function rForm(){$('fTitle').textContent=draft.id?'Edit habit':'New habit';$('del').hidden=!draft.id;$('del').textContent=armed?'Tap again to delete it and its history':'Delete habit';
+function rForm(){$('fTitle').textContent=draft.id?'Edit habit':'New habit';$('del').hidden=!draft.id;$('del').textContent=armed?'Tap again to delete this habit':'Delete habit';
  $('sw').innerHTML=COL.map((c,i)=>`<button type="button" id="s${i}" data-c="${i}" style="--c:${c}" aria-label="${CN[i]}" aria-pressed="${i===draft.color}"></button>`).join('');
  $('dw').innerHTML=DO.map(i=>`<button type="button" id="d${i}" data-d="${i}" aria-pressed="${draft.days.includes(i)}">${DN[i]}</button>`).join('');
  rNote()}
 function rNote(){$('tNote').textContent=!native?'Reminders ring only in the installed Android app. This web version keeps the time but can’t alert you.':draft.time?'If it comes late, turn off battery optimisation for Everyday in your phone’s settings.':'Tap the box to choose a time.'}
 function close(){draft=null;if($('dlg').open)$('dlg').close()}
-function remove(h){habits=habits.filter(x=>x.id!==h.id);store.del(h.id);close();render();toast('Deleted '+h.name,()=>change(h))}
+/* A deleted habit leaves its dates behind, without its name, so the daily streak and badges don't drop. */
+function remove(h){close();if(Object.keys(h.done).length)change({...h,name:'Deleted habit',time:'',gone:today});else{habits=habits.filter(x=>x.id!==h.id);store.del(h.id);render()}toast('Deleted '+h.name,()=>change(h))}
 
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.day){day=d.day;render()}else if(d.tick)toggle(d.tick,day);else if(d.edit)open(habits.find(h=>h.id===d.edit));
@@ -215,7 +241,7 @@ $('del').onclick=()=>{if(!armed){armed=true;rForm()}else remove(habits.find(h=>h
 $('tBtn').onclick=()=>{$('toast').hidden=true;undo?.();undo=null};
 $('form').onsubmit=e=>{e.preventDefault();const n=draft.name.trim(),m=!n?'Give the habit a name.':!draft.days.length?'Choose at least one day.':'';$('err').textContent=m;$('err').hidden=!m;if(m){$('err').scrollIntoView({block:'center'});return}
  const old=habits.find(h=>h.id===draft.id),t=draft.time;
- const h={id:old?.id||Date.now().toString(36)+Math.random().toString(36).slice(2,8),name:n,color:draft.color,days:draft.days,time:t,created:old?.created||today,at:old?.at||Date.now(),done:old?.done||{}};
+ const h={id:old?.id||Date.now().toString(36)+Math.random().toString(36).slice(2,8),name:n,color:draft.color,days:draft.days,time:t,created:old?.created||today,at:old?.at||Date.now(),done:old?.done||{},gone:''};
  close();change(h);if(t&&native)native.askNotifications()};
 const dump=()=>JSON.stringify({v:1,habits});
 $('copy').onclick=async()=>{if(native){native.share(dump());return}try{await navigator.clipboard.writeText(dump());toast('Backup copied')}catch{$('paste').value=dump();$('paste').select();toast('Copy the text in the box')}};
@@ -223,7 +249,7 @@ $('restore').onclick=()=>{let a;try{a=JSON.parse($('paste').value).habits.map(cl
  for(const h of a){const o=habits.find(x=>x.id===h.id);if(o)h.done={...o.done,...h.done};change(h)}$('paste').value='';toast('Restored '+plural(a.length,'habit'))};
 
 function rollover(){const n=key(new Date());if(n!==today){if(day===today)day=n;if(mon===today.slice(0,7))mon=n.slice(0,7);today=n;if(day<shift(today,-6))day=today;render()}}
-setInterval(rollover,30000);document.addEventListener('visibilitychange',rollover);
+setInterval(()=>{rollover();if(tab==='today'&&ready)rStreak(daily(habits,today,new Date().getHours()))},30000);document.addEventListener('visibilitychange',rollover);
 const sort=()=>habits.sort((a,b)=>a.at-b.at),load=a=>{habits=a.map(clean).filter(Boolean);sort();ready=true;render()};
 /* Called by the Android shell */
 window.onBack=()=>{if($('dlg').open){close();return true}if(tab!=='today'){tab='today';render();return true}return false};
