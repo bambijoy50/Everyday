@@ -1,0 +1,26 @@
+plugins { id "com.android.application" }
+android {
+    namespace "com.everyday.habits"
+    compileSdk 35
+    defaultConfig {
+        applicationId "com.everyday.habits"
+        minSdk 28
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+    }
+    // One fixed key, so a newer build installs over an older one and keeps your habits.
+    // It is for personal use only. Create a private key before publishing to Google Play.
+    signingConfigs {
+        debug {
+            storeFile file("personal.keystore")
+            storePassword "android"
+            keyAlias "personal"
+            keyPassword "android"
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
