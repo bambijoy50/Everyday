@@ -95,6 +95,32 @@ def main():
         if icon() == ['Icon_late_10']: break
         time.sleep(15)
     check('6 pm change happens by itself', icon() == ['Icon_late_10'], f"{icon()} {sh('date').strip()}")
+    # Widget
+    b = (base + datetime.timedelta(days=10)); clock(b)
+    def hist(n): t = b.date(); put([dict(id='seed1', name='Read', color=1, days=[0,1,2,3,4,5,6], time='', created=str(t - datetime.timedelta(n)), at=1, gone='', done={str(t - datetime.timedelta(i)): 1 for i in range(1, n + 1)})]); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(6)
+    def number(): return [n.get('text') for n in nodes() if n.get('resource-id') == P + ':id/number']
+    hist(127); tap('^Progress$')
+    for _ in range(4): sh('input swipe 540 1700 540 500 300'); time.sleep(1)
+    shot('w0-button'); check('Add widget button', tap('^Add widget$')); time.sleep(3); shot('w1-add')
+    check('launcher adds it', tap('(?i)^add (automatically|to home screen)$')); time.sleep(3); leave(); shot('w2-home')
+    check('widget shows 127', number() == ['127'], number())
+    sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4); tap('^Today$'); check('tick', tap('^Read')); sh('input keyevent HOME'); time.sleep(1.5)
+    check('widget shows 128 after tick', number() == ['128'], number()); shot('w3-ticked')
+    box = next((list(map(int, re.findall(r'\d+', n.get('bounds')))) for n in nodes() if n.get('resource-id') == P + ':id/number'), None)
+    if box:
+        x, y = (box[0]+box[2])//2, (box[1]+box[3])//2; sh(f'input tap {x} {y}'); time.sleep(4)
+        check('tapping widget opens app', P in sh('dumpsys activity activities | grep -i resumed')); leave()
+    for n, want in ((365, '365'), (999, '999'), (1004, '999+')): hist(n); leave(); check(f'{n} days', number() == [want], number()); shot(f'w4-{n}')
+    hist(127); leave(); clock(b + datetime.timedelta(days=1, hours=0)); check('frozen by itself', number() == ['127'], number()); shot('w5-frozen')
+    clock(b + datetime.timedelta(hours=9)); shot('w6-late')
+    if box:  # stretch it to the full width of the screen
+        sh(f'input swipe {x} {y} {x} {y} 1500'); time.sleep(2); shot('w7-handles')
+        for edge in range(box[2] + 20, box[2] + 110, 15):
+            sh(f'input swipe {edge} {y} {1060 if edge < 700 else 1079} {y} 900'); time.sleep(1.5)
+            t = [n.get('text') for n in nodes()]
+            if 'days in a row' in t: break
+        sh('input keyevent HOME'); time.sleep(2); t = [n.get('text') for n in nodes()]
+        check('wide layout has message', 'days in a row' in t, [i for i in t if i]); shot('w8-wide')
     crash = subprocess.run(['adb', 'logcat', '-d', '-s', 'AndroidRuntime:E', 'chromium:E'], capture_output=True, text=True).stdout
     open(OUT + '/logcat.txt', 'w').write(crash); check('no crashes', 'FATAL EXCEPTION' not in crash or P not in crash)
 try: main()
