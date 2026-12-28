@@ -15,5 +15,5 @@ jobs:
       - run: |
           mkdir /tmp/out && cp app/build/outputs/apk/debug/app-debug.apk /tmp/out/Everyday.apk
           "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify -v --print-certs /tmp/out/Everyday.apk > /tmp/out/signature.txt
-          (cd /tmp/out && sha256sum Everyday.apk > sha256.txt && git init -q -b apk && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm "Everyday 1.0 APK"
+          (cd /tmp/out && sha256sum Everyday.apk > sha256.txt && git init -q -b apk && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -qm "Everyday APK"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:apk)
