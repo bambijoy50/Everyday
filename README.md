@@ -17,6 +17,10 @@ Copy the APK to the phone, open it, and allow installs from that source when And
 - `HabitStore.java`: saved data
 - `MainActivity.java`: connects the screens to Android
 
+## The app icon
+
+Android can't draw a live number on an app icon. `tools/make_icons.py` makes one icon for each number from 1 to 99 (then 99+) in four moods, and `AppIcon.java` switches between them when you leave the app, after "Mark done", at midnight and at 6 pm. The streak and freeze rules are in both `index.html` (`daily`) and `DailyStreak.java`; change them together.
+
 ## Good to know
 
 - Reminders use exact alarms. Some phone makers still delay them unless the app is exempted from battery optimisation.

@@ -23,6 +23,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         if (Reminders.DONE.equals(intent.getAction())) {
             HabitStore.markDone(c, id, intent.getStringExtra("date"));
             notes.cancel(id, 1);
+            AppIcon.update(c);
             return;
         }
 

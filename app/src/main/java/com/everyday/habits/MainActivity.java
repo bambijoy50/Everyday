@@ -48,6 +48,20 @@ public class MainActivity extends Activity {
         Reminders.scheduleAll(this);
     }
 
+    @Override
+    protected void onStart() {
+        super.onStart();
+        AppIcon.appVisible = true;
+    }
+
+    /** Android can close an open app when its icon changes, so the icon waits until you leave. */
+    @Override
+    protected void onStop() {
+        super.onStop();
+        AppIcon.appVisible = false;
+        AppIcon.update(this);
+    }
+
     /** Picks up a "Mark done" tapped in the notification shade while the app was open behind it. */
     @Override
     public void onWindowFocusChanged(boolean focused) {
