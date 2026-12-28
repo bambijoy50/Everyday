@@ -43,7 +43,7 @@ def widget(base):
     hist(127); tap('^Progress$')
     for _ in range(4): sh('input swipe 540 1700 540 500 300'); time.sleep(1)
     shot('w0-button'); check('Add widget button', tap('^Add widget$')); time.sleep(3); shot('w1-add')
-    check('launcher adds it', tap('(?i)^add (automatically|to home screen)$')); time.sleep(3); leave(); n = number(); shot('w2-home'); check('widget shows 127', n == ['127'], n)
+    check('launcher adds it', tap('(?i)^add (automatically|to home screen)$')); time.sleep(3); leave(); shot('w2a-page1'); n = number(); shot('w2-home'); say('  bound:', [l.strip()[:160] for l in sh('dumpsys appwidget').splitlines() if 'StreakWidget' in l]); say('  icon now', icon()); time.sleep(32); say('  icon after hold', icon()); sh('input keyevent HOME'); time.sleep(2); check('widget shows 127', n == ['127'], n)
     sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4); tap('^Today$'); check('tick', tap('^Read')); sh('input keyevent HOME'); time.sleep(1.5)
     n = number(); check('widget shows 128 after tick', n == ['128'], n); shot('w3-ticked')
     box = next((list(map(int, re.findall(r'\d+', n.get('bounds')))) for n in nodes() if n.get('resource-id') == P + ':id/number'), None)
@@ -52,7 +52,7 @@ def widget(base):
         check('tapping widget opens app', P in sh('dumpsys activity activities | grep -i resumed')); leave()
     for n, want in ((365, '365'), (999, '999'), (1004, '999+')): hist(n); leave(); g = number(); check(f'{n} days', g == [want], g); shot(f'w4-{n}')
     hist(127); leave(); clock(b + datetime.timedelta(days=1, hours=0)); n = number(); check('frozen by itself', n == ['127'], n); shot('w5-frozen')
-    clock(b + datetime.timedelta(hours=9)); shot('w6-late')
+    clock(b + datetime.timedelta(hours=9)); number(); shot('w6-late')
     if box and int(sh('getprop ro.build.version.sdk')) >= 33:  # stretch it to the full width of the screen
         sh(f'input swipe {x} {y} {x} {y} 1500'); time.sleep(2); shot('w7-handles')
         for edge in range(box[2] + 20, box[2] + 110, 15):
