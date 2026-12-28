@@ -23,15 +23,27 @@ def saved():
     x = sh(f'run-as {P} cat {PREF}')
     try: return json.loads(ET.fromstring(x[x.index('<?xml'):]).find('string').text)['habits']
     except Exception as e: say('  no saved data', e, x[:200]); return []
-def alarms(): return re.findall(r'tag=\*walarm\*:' + re.escape(P) + r'.REMIND|act=' + re.escape(P) + r'\.REMIND', sh('dumpsys alarm | grep -v -i "last\\|history"'))
+def alarms(): return re.findall(r'RTC_WAKEUP #\d+: Alarm\{[^\n]*' + re.escape(P), sh('dumpsys alarm'))
+def icon():
+    x = sh(f'cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER {P}')
+    return sorted(set(re.findall(r'Icon_\w+|MainActivity', x)))
+def leave(): sh('input keyevent HOME'); time.sleep(4)
+def drawer(n): leave(); sh('input swipe 540 1900 540 400 300'); time.sleep(3); shot(n); sh('input keyevent HOME'); time.sleep(1)
+def put(h):
+    sh(f'am force-stop {P}'); j = json.dumps({'v': 1, 'habits': h}).replace('&', '&amp;').replace('"', '&quot;')
+    sh(f"run-as {P} sh -c 'cat > {PREF}'", f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map><string name=\"json\">{j}</string></map>\n")
+def clock(d): sh(f"date {d.strftime('%m%d%H%M%Y.%S')}"); sh(f'am broadcast -a android.intent.action.TIME_SET -p {P}'); time.sleep(5)
 def main():
-    subprocess.run(['adb', 'install', '-r', 'app/build/outputs/apk/debug/app-debug.apk'], check=True)
+    subprocess.run(['adb', 'install', '-r', '/tmp/old.apk'], check=True)
     subprocess.run(['adb', 'logcat', '-c'])
     sh('settings put system screen_off_timeout 1800000')
     sh('settings put global hide_error_dialogs 1'); time.sleep(45); tap('^Wait$', 1)  # let a slow virtual phone settle
     sh(f'am start -W -n {P}/.MainActivity'); time.sleep(8); shot('1-first-open')
     check('suggestion opens form', tap('^Read$')); shot('2-form')
     check('save habit', tap('^Save habit$')); check('tick habit', tap('^Read')); time.sleep(1); shot('3-ticked')
+    leave(); subprocess.run(['adb', 'install', '-r', 'app/build/outputs/apk/debug/app-debug.apk'], check=True); time.sleep(6)
+    check('upgrade sets icon by itself', icon() == ['Icon_done_1'], icon())
+    sh(f'am start -W -n {P}/.MainActivity'); time.sleep(5); shot('3b-upgraded')
     h = saved(); check('habit and tick saved', len(h) == 1 and len(h[0]['done']) == 1, h)
     check('progress tab', tap('^Progress$')); shot('4-progress'); check('badges tab', tap('^Badges$')); shot('5-badges')
     sh('input keyevent BACK'); time.sleep(1); check('back returns to Today', any('Add habit' in (n.get('text') or '') for n in nodes()))
@@ -63,11 +75,28 @@ def main():
     sh('cmd statusbar collapse'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4); shot('8-after')
     sh('cmd uimode night yes'); time.sleep(4); shot('9-dark')
     # Restart: alarms are dropped, then the boot message must set them again
-    sh(f'am force-stop {P}'); check('alarms dropped', not alarms())
-    subprocess.run(['adb', 'root']); time.sleep(5)
+    sh(f'am force-stop {P}'); check('alarms dropped', not alarms(), alarms())
+    subprocess.run(['adb', 'root']); time.sleep(5); subprocess.run(['adb', 'wait-for-device'])
     sh(f'am broadcast -f 0x20 -a android.intent.action.BOOT_COMPLETED -p {P}'); time.sleep(4); check('alarm restored after restart', bool(alarms()))
+    # Streak, freeze and icon through a few days
+    sh('settings put global auto_time 0'); base = datetime.datetime(2026, 12, 28, 10, 0)
+    day = lambda n: (base + datetime.timedelta(days=n)).strftime('%Y-%m-%d')
+    clock(base); put([dict(id='seed1', name='Read', color=1, days=[0,1,2,3,4,5,6], time='', created=day(-6), at=1, gone='', done={day(-i): 1 for i in range(1, 7)})])
+    sh(f'am start -W -n {P}/.MainActivity'); time.sleep(5); leave(); check('icon waits at 6', icon() == ['Icon_wait_6'], icon()); drawer('a-wait')
+    sh(f'am start -W -n {P}/.{icon()[0]}'); time.sleep(5); check('opens from icon and ticks', tap('^Read')); time.sleep(1); shot('b-freeze-earned')
+    check('icon unchanged while open', icon() == ['Icon_wait_6'], icon()); leave(); check('icon done at 7', icon() == ['Icon_done_7'], icon()); drawer('c-done')
+    clock(base + datetime.timedelta(days=1, hours=9)); check('icon late at 7 pm', icon() == ['Icon_late_7'], icon()); drawer('d-late')
+    clock(base + datetime.timedelta(days=2)); check('icon frozen after missed day', icon() == ['Icon_frozen_7'], icon()); drawer('e-frozen')
+    sh(f'am start -W -n {P}/.{icon()[0]}'); time.sleep(5); shot('f-frozen-app'); leave()
+    clock(base + datetime.timedelta(days=3)); check('streak lost after second miss', icon() == ['Icon_zero_0'], icon())
+    clock((base + datetime.timedelta(days=4)).replace(hour=17, minute=59, second=0)); put([dict(id='seed1', name='Read', color=1, days=[0,1,2,3,4,5,6], time='', created=day(-6), at=1, gone='', done={day(-i): 1 for i in range(-3, 7)})])
+    sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4); leave(); check('before 6 pm waits', icon() == ['Icon_wait_10'], icon())
+    for _ in range(50):
+        if icon() == ['Icon_late_10']: break
+        time.sleep(15)
+    check('6 pm change happens by itself', icon() == ['Icon_late_10'], f"{icon()} {sh('date').strip()}")
     crash = subprocess.run(['adb', 'logcat', '-d', '-s', 'AndroidRuntime:E', 'chromium:E'], capture_output=True, text=True).stdout
     open(OUT + '/logcat.txt', 'w').write(crash); check('no crashes', 'FATAL EXCEPTION' not in crash or P not in crash)
 try: main()
 except Exception as e: say('ERROR', repr(e)); bad.append('error'); shot('error')
-say('RESULT', 'FAILED: ' + ', '.join(bad) if bad else 'ALL PASSED'); sys.exit(bool(bad))
+say('RESULT', 'FAILED: ' + ', '.join(bad) if bad else 'ALL PASSED'); sys.stdout.flush(); sys.exit(bool(bad))
