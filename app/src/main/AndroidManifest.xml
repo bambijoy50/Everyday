@@ -420,6 +420,12 @@
         <activity-alias android:name=".Icon_frozen_100" android:targetActivity=".MainActivity" android:icon="@mipmap/i_frozen_100" android:enabled="false" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>
         <!-- icons:end -->
         <receiver android:name=".ReminderReceiver" android:exported="false" />
+        <receiver android:name=".StreakWidget" android:exported="false" android:label="Streak">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/streak_widget" />
+        </receiver>
         <receiver android:name=".IconReceiver" android:exported="false" />
         <receiver android:name=".RescheduleReceiver" android:exported="true">
             <intent-filter>
