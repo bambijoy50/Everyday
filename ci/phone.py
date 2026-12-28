@@ -38,12 +38,17 @@ def widget(base):
     b = (base + datetime.timedelta(days=10)); clock(b)
     def hist(n): t = b.date(); put([dict(id='seed1', name='Read', color=1, days=[0,1,2,3,4,5,6], time='', created=str(t - datetime.timedelta(n)), at=1, gone='', done={str(t - datetime.timedelta(i)): 1 for i in range(1, n + 1)})]); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(6)
     def number():
-        if int(sh('getprop ro.build.version.sdk')) < 33: sh('input swipe 900 1000 150 1000 200'); time.sleep(2)  # this launcher adds to page 2
-        return [n.get('text') for n in nodes() if n.get('resource-id') == P + ':id/number']
+        for _ in range(3):  # the launcher may have put it on a later page
+            g = [n.get('text') for n in nodes() if n.get('resource-id') == P + ':id/number']
+            if g: return g
+            sh('input swipe 900 1000 150 1000 200'); time.sleep(2)
+        return []
     hist(127); tap('^Progress$')
     for _ in range(4): sh('input swipe 540 1700 540 500 300'); time.sleep(1)
     shot('w0-button'); check('Add widget button', tap('^Add widget$')); time.sleep(3); shot('w1-add')
-    check('launcher adds it', tap('(?i)^add (automatically|to home screen)$')); time.sleep(3); leave(); shot('w2a-page1'); n = number(); shot('w2-home'); say('  bound:', [l.strip()[:160] for l in sh('dumpsys appwidget').splitlines() if 'StreakWidget' in l]); say('  icon now', icon()); time.sleep(32); say('  icon after hold', icon()); sh('input keyevent HOME'); time.sleep(2); check('widget shows 127', n == ['127'], n)
+    check('launcher adds it', tap('(?i)^add (automatically|to home screen)$')); time.sleep(3); shot('w1b-after')
+    dump = lambda w: say(' ', w, [l.strip()[:140] for l in sh('dumpsys appwidget').splitlines() if 'StreakWidget' in l or 'id=' in l][:8])
+    dump('right after:'); leave(); dump('after home:'); open(OUT + '/launcher.txt', 'w').write(subprocess.run(['adb', 'logcat', '-d', '-v', 'time'], capture_output=True, text=True, errors='replace').stdout[-400000:]); shot('w2a-page1'); n = number(); shot('w2-home'); say('  bound:', [l.strip()[:160] for l in sh('dumpsys appwidget').splitlines() if 'StreakWidget' in l]); say('  icon now', icon()); time.sleep(32); say('  icon after hold', icon()); sh('input keyevent HOME'); time.sleep(2); check('widget shows 127', n == ['127'], n)
     sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4); tap('^Today$'); check('tick', tap('^Read')); sh('input keyevent HOME'); time.sleep(1.5)
     n = number(); check('widget shows 128 after tick', n == ['128'], n); shot('w3-ticked')
     box = next((list(map(int, re.findall(r'\d+', n.get('bounds')))) for n in nodes() if n.get('resource-id') == P + ':id/number'), None)
