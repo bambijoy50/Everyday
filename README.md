@@ -23,7 +23,7 @@ Android can't draw a live number on an app icon. `tools/make_icons.py` makes one
 
 ## The widget
 
-`StreakWidget.java` draws the home screen widget: the face and number, plus a message and freezes when it is wide enough. It shows exact numbers up to 999. The digits use a cut-down copy of Poppins Bold (SIL Open Font License, `licenses/Poppins-OFL.txt`).
+`StreakWidget.java` draws the home screen widget: the face and number, plus a message and freezes when it is wide enough. It shows exact numbers up to 999.
 
 ## Good to know
 

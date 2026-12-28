@@ -30,7 +30,7 @@
             android:autoSizeMinTextSize="12sp"
             android:autoSizeStepGranularity="1sp"
             android:autoSizeTextType="uniform"
-            android:fontFamily="@font/poppins_digits"
+            android:fontFamily="sans-serif-black"
             android:gravity="center"
             android:includeFontPadding="false"
             android:maxLines="1"
