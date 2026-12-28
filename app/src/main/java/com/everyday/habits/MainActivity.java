@@ -2,6 +2,8 @@ package com.everyday.habits;
 
 import android.Manifest;
 import android.app.Activity;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Insets;
@@ -94,6 +96,15 @@ public class MainActivity extends Activity {
         public void save(String json) {
             HabitStore.write(MainActivity.this, json);
             Reminders.scheduleAll(MainActivity.this);
+            AppIcon.update(MainActivity.this);
+        }
+
+        /** Asks the launcher to add the widget. False if it can't, so the page can explain how instead. */
+        @JavascriptInterface
+        public boolean addWidget() {
+            AppWidgetManager widgets = getSystemService(AppWidgetManager.class);
+            return widgets != null && widgets.isRequestPinAppWidgetSupported() && widgets.requestPinAppWidget(
+                    new ComponentName(MainActivity.this, StreakWidget.class), null, null);
         }
 
         @JavascriptInterface

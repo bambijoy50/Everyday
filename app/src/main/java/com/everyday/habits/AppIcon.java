@@ -19,7 +19,7 @@ import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Shows the streak on the launcher icon by switching between the ready-made icons in the manifest. */
+/** Shows the streak on the home screen widget, and on the launcher icon by switching between the ready-made icons in the manifest. */
 final class AppIcon {
     private static final int LARGEST = 100; // The "99+" icon.
     static volatile boolean appVisible;
@@ -28,8 +28,9 @@ final class AppIcon {
 
     static synchronized void update(Context c) {
         scheduleNextCheck(c);
+        DailyStreak s = streak(c);
+        StreakWidget.show(c, s); // Unlike the icon, a widget can change while the app is open.
         if (appVisible) return;
-        DailyStreak s = new DailyStreak(habits(c), LocalDate.now(), LocalDateTime.now().getHour());
         // Class names use the code's package, which stays the same in every build type.
         String want = "com.everyday.habits.Icon_" + s.mood + "_" + Math.min(s.count, LARGEST);
 
@@ -46,6 +47,10 @@ final class AppIcon {
                 set(c, pm, r.activityInfo.name, PackageManager.COMPONENT_ENABLED_STATE_DISABLED);
             }
         }
+    }
+
+    static DailyStreak streak(Context c) {
+        return new DailyStreak(habits(c), LocalDate.now(), LocalDateTime.now().getHour());
     }
 
     private static void set(Context c, PackageManager pm, String name, int state) {

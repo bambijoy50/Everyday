@@ -79,6 +79,7 @@ textarea{width:100%;height:90px;border:0;border-radius:12px;background:var(--fie
  <div class="top" style="margin-top:32px"><h2 style="margin:0" id="month"></h2><div><button class="ghost" id="prev" aria-label="Previous month">‹</button> <button class="ghost" id="next" aria-label="Next month">›</button></div></div>
  <p class="soft" id="calHint" style="margin:4px 0 12px"></p><div class="cal" id="cal"></div>
  <h2>Best days of the week</h2><p class="soft">Share of planned check-ins done, last 12 weeks</p><div id="bars"></div>
+ <div id="wBox" hidden><h2>Home screen widget</h2><p class="soft">Your streak number and face, updated as soon as you tick a habit.</p><p style="margin-top:12px"><button class="ghost" id="wAdd">Add widget</button></p></div>
  <details><summary>Back up or move your habits</summary>
   <p class="soft">Copy your data here, then paste it into the app on another phone.</p>
   <p style="margin-top:12px"><button class="ghost" id="copy">Copy backup</button></p>
@@ -172,7 +173,7 @@ const tickSvg='<svg viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="
 const flake='<svg viewBox="0 0 24 24" fill="none" stroke="#121212" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 3.5l3 3 3-3M9 20.5l3-3 3 3"/></svg>';
 const FACE={done:['#ffbf1f','<path d="M39 43q5-7 10 0M59 43q5-7 10 0"/>'],wait:['#dedede','<path d="M44 40v1M64 40v1" stroke-width="7"/>'],late:['#ff6f52','<path d="M44 42v0M64 42v0" stroke-width="7"/><path d="M39 36l9-4M69 36l-9-4"/>'],frozen:['#a9d8ff','<path d="M39 41h10M59 41h10"/>'],zero:['#dedede','<path d="M39 39q5 6 10 0M59 39q5 6 10 0"/>']};
 function rStreak(D){const e=$('streak'),n=7-D.cur%7,days=x=>plural(x,'day');e.hidden=!ready||!live().length;if(e.hidden)return;
- e.style.setProperty('--c',FACE[D.state][0]);$('sNum').textContent=D.cur;$('sFace').innerHTML=FACE[D.state][1];
+ e.style.setProperty('--c',FACE[D.state][0]);$('sNum').textContent=D.cur;$('sNum').style.fontSize=[50,50,50,44,33][Math.min(4,String(D.cur).length)]+'px';$('sFace').innerHTML=FACE[D.state][1];
  $('sTitle').textContent=plural(D.cur,'day').replace(/^\d+ /,'')+' in a row';
  $('sMsg').textContent={done:'Done for today.',wait:'Tick one habit today to reach '+(D.cur+1)+'.',late:'Tick one habit before midnight'+(D.left?', or a freeze gets used.':' to keep it.'),frozen:'A freeze saved your streak. Tick one habit to carry on.',zero:'Tick one habit to start a streak.'}[D.state];
  $('sIce').innerHTML=Array.from({length:MAXF},(_,i)=>`<i class="${i<D.left?'has':''}">${flake}</i>`).join('')+`<span>${D.left>=MAXF?'2 streak freezes ready':D.left?'1 ready, next in '+days(n):'Next freeze in '+days(n)}</span>`}
@@ -244,6 +245,7 @@ $('form').onsubmit=e=>{e.preventDefault();const n=draft.name.trim(),m=!n?'Give t
  const h={id:old?.id||Date.now().toString(36)+Math.random().toString(36).slice(2,8),name:n,color:draft.color,days:draft.days,time:t,created:old?.created||today,at:old?.at||Date.now(),done:old?.done||{},gone:''};
  close();change(h);if(t&&native)native.askNotifications()};
 const dump=()=>JSON.stringify({v:1,habits});
+$('wBox').hidden=!native?.addWidget;$('wAdd').onclick=()=>{if(!native.addWidget())toast('Hold an empty spot on your home screen, tap Widgets and look for Everyday')};
 $('copy').onclick=async()=>{if(native){native.share(dump());return}try{await navigator.clipboard.writeText(dump());toast('Backup copied')}catch{$('paste').value=dump();$('paste').select();toast('Copy the text in the box')}};
 $('restore').onclick=()=>{let a;try{a=JSON.parse($('paste').value).habits.map(clean).filter(Boolean)}catch{}if(!a?.length){toast('That isn’t a backup from this app');return}
  for(const h of a){const o=habits.find(x=>x.id===h.id);if(o)h.done={...o.done,...h.done};change(h)}$('paste').value='';toast('Restored '+plural(a.length,'habit'))};

@@ -36,6 +36,11 @@ def icon(name, num, mood, enabled=False):
     aliases.append(f'''        <activity-alias android:name=".Icon_{name[2:]}" android:targetActivity=".MainActivity" android:icon="@mipmap/{name}" android:enabled="{str(enabled).lower()}" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity-alias>''')
 write('values/moods.xml', '<resources>' + ''.join(f'<color name="mood_{m}">{c}</color>' for m, (c, _) in MOODS.items()) + '</resources>')
 for m, (_, f) in MOODS.items(): write(f'drawable/face_{m}.xml', vector(f))
+# The home screen widget: the same faces cropped tight, and a rounded background per mood
+for m, (_, f) in MOODS.items():
+    strokes = ''.join(re.findall(r'<path android:pathData="[^>]*strokeColor[^>]*/>', f))
+    write(f'drawable/widget_face_{m}.xml', f'<vector {NS} android:width="80dp" android:height="36dp" android:viewportWidth="40" android:viewportHeight="18"><group android:translateX="-34" android:translateY="-29">{strokes}</group></vector>')
+    write(f'drawable/widget_bg_{m}.xml', f'<shape {NS}><solid android:color="@color/mood_{m}" /><corners android:radius="24dp" /></shape>')
 for n in range(MAX + 2): write(f'drawable/num_{n}.xml', vector(fill(number(str(n) if n <= MAX else f'{MAX}+'), '#FF121212')))
 icon('i_zero_0', 'num_0', 'zero', True)
 for m in ('done', 'wait', 'late', 'frozen'):
