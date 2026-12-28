@@ -6,8 +6,8 @@ android {
         applicationId "com.everyday.habits"
         minSdk 28
         targetSdk 35
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.1"
     }
     // One fixed key, so a newer build installs over an older one and keeps your habits.
     // It is for personal use only. Create a private key before publishing to Google Play.
