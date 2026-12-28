@@ -1,0 +1,17 @@
+PASS Add widget button 
+PASS launcher adds it 
+  right after: ['[33] provider ProviderId{user:0, app:10209, cmp:ComponentInfo{com.everyday.habits/com.everyday.habits.StreakWidget}}', '[0] id=2', 'provider=ProviderId{user:0, app:10209, cmp:ComponentInfo{com.everyday.habits/com.everyday.habits.StreakWidget}}']
+  after home: ['[33] provider ProviderId{user:0, app:10209, cmp:ComponentInfo{com.everyday.habits/com.everyday.habits.StreakWidget}}', '[0] id=2', 'provider=ProviderId{user:0, app:10209, cmp:ComponentInfo{com.everyday.habits/com.everyday.habits.StreakWidget}}']
+  bound: ['[33] provider ProviderId{user:0, app:10209, cmp:ComponentInfo{com.everyday.habits/com.everyday.habits.StreakWidget}}', 'provider=ProviderId{user:0, app:10209, cmp:ComponentInfo{com.everyday.habits/com.everyday.habits.StreakWidget}}']
+  icon now ['Icon_wait_100']
+  icon after hold ['Icon_wait_100']
+PASS widget shows 127 ['127']
+PASS tick 
+PASS widget shows 128 after tick ['128']
+PASS tapping widget opens app 
+PASS 365 days ['365']
+PASS 999 days ['999']
+PASS 1004 days ['999+']
+PASS frozen by itself ['127']
+PASS wide layout has message ['127', 'days in a row', 'Tick one before midnight', '2 freezes ready', 'Phone', 'Messages', 'Chrome', 'Gmail']
+RESULT ALL PASSED
