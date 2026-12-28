@@ -28,6 +28,7 @@ def main():
     subprocess.run(['adb', 'install', '-r', 'app/build/outputs/apk/debug/app-debug.apk'], check=True)
     subprocess.run(['adb', 'logcat', '-c'])
     sh('settings put system screen_off_timeout 1800000')
+    sh('settings put global hide_error_dialogs 1'); time.sleep(45); tap('^Wait$', 1)  # let a slow virtual phone settle
     sh(f'am start -W -n {P}/.MainActivity'); time.sleep(8); shot('1-first-open')
     check('suggestion opens form', tap('^Read$')); shot('2-form')
     check('save habit', tap('^Save habit$')); check('tick habit', tap('^Read')); time.sleep(1); shot('3-ticked')
