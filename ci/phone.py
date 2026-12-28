@@ -46,7 +46,7 @@ def widget(base):
     hist(127); tap('^Progress$')
     for _ in range(4): sh('input swipe 540 1700 540 500 300'); time.sleep(1)
     shot('w0-button'); check('Add widget button', tap('^Add widget$')); time.sleep(3); shot('w1-add')
-    check('launcher adds it', tap('(?i)^add (automatically|to home screen)$')); time.sleep(3); shot('w1b-after')
+    check('launcher adds it', tap('^Add automatically$' if int(sh('getprop ro.build.version.sdk')) < 33 else '(?i)^add to home screen$')); time.sleep(3); shot('w1b-after')
     dump = lambda w: say(' ', w, [l.strip()[:140] for l in sh('dumpsys appwidget').splitlines() if 'StreakWidget' in l or 'id=' in l][:8])
     dump('right after:'); leave(); dump('after home:'); open(OUT + '/launcher.txt', 'w').write(subprocess.run(['adb', 'logcat', '-d', '-v', 'time'], capture_output=True, text=True, errors='replace').stdout[-400000:]); shot('w2a-page1'); n = number(); shot('w2-home'); say('  bound:', [l.strip()[:160] for l in sh('dumpsys appwidget').splitlines() if 'StreakWidget' in l]); say('  icon now', icon()); time.sleep(32); say('  icon after hold', icon()); sh('input keyevent HOME'); time.sleep(2); check('widget shows 127', n == ['127'], n)
     sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4); tap('^Today$'); check('tick', tap('^Read')); sh('input keyevent HOME'); time.sleep(1.5)
