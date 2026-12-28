@@ -7,6 +7,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -23,6 +26,7 @@ import org.json.JSONObject;
 final class AppIcon {
     private static final int LARGEST = 100; // The "99+" icon.
     static volatile boolean appVisible;
+    private static volatile long holdUntil;
 
     private AppIcon() {}
 
@@ -31,6 +35,12 @@ final class AppIcon {
         DailyStreak s = streak(c);
         StreakWidget.show(c, s); // Unlike the icon, a widget can change while the app is open.
         if (appVisible) return;
+        long wait = holdUntil - SystemClock.elapsedRealtime();
+        if (wait > 0) {
+            Context app = c.getApplicationContext();
+            new Handler(Looper.getMainLooper()).postDelayed(() -> update(app), wait);
+            return;
+        }
         // Class names use the code's package, which stays the same in every build type.
         String want = "com.everyday.habits.Icon_" + s.mood + "_" + Math.min(s.count, LARGEST);
 
@@ -47,6 +57,11 @@ final class AppIcon {
                 set(c, pm, r.activityInfo.name, PackageManager.COMPONENT_ENABLED_STATE_DISABLED);
             }
         }
+    }
+
+    /** Some launchers drop a widget they are still placing if the app's icon changes at that moment. */
+    static void holdWhileAddingWidget() {
+        holdUntil = SystemClock.elapsedRealtime() + 30_000;
     }
 
     static DailyStreak streak(Context c) {
